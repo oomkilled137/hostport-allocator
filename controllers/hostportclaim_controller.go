@@ -160,12 +160,7 @@ func (r *HostPortClaimReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 		// so this can only be true if it was set at HostPort creation time -
 		// either by this reconciler's own create path above, or by an admin
 		// pre-provisioning the HostPort for this specific claim.
-		owned := hp.Spec.ClaimRef != nil &&
-			hp.Spec.ClaimRef.Namespace == hpc.Namespace &&
-			hp.Spec.ClaimRef.Name == hpc.Name &&
-			hp.Spec.ClaimRef.UID == hpc.UID
-
-		if !owned {
+		if !hp.BelongsTo(hpc) {
 			// TODO: event saying hostPortName does not belong to this claim
 			return ctrl.Result{}, nil
 		}

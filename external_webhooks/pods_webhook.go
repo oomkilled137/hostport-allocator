@@ -119,6 +119,17 @@ func (w *PodWebhook) Default(ctx context.Context, obj runtime.Object) error {
 		}
 	}
 
+	// claims only apply to regular containers, so init containers (including
+	// sidecars, whose host ports are mapped) can never set a host port
+	for containerIndex, container := range r.Spec.InitContainers {
+		for portIndex, port := range container.Ports {
+			if port.HostPort > 0 {
+				allErrs = append(allErrs, field.Invalid(field.NewPath("spec").Child("initContainers").Index(containerIndex).Child("ports").Index(portIndex).Child("hostPort"), port.HostPort,
+					"host ports cannot be set"))
+			}
+		}
+	}
+
 	for portName, claimName := range definedClaims {
 		if len(portName) == 0 || len(claimName) == 0 {
 			continue
@@ -160,6 +171,14 @@ func (w *PodWebhook) Default(ctx context.Context, obj runtime.Object) error {
 			} else {
 				allErrs = append(allErrs, field.InternalError(path.Child("hostPort"), err))
 			}
+			continue
+		}
+
+		// hostPortName is user supplied, and a claim can reach the Deleting phase
+		// without ever having been Bound, so the claim phase does not prove ownership
+		if !hp.BelongsTo(hpc) {
+			allErrs = append(allErrs, field.Forbidden(path.Child("hostPort"),
+				"hostport does not belong to this claim"))
 			continue
 		}
 
