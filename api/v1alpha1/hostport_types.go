@@ -88,6 +88,17 @@ type HostPort struct {
 	Status HostPortStatus `json:"status,omitempty"`
 }
 
+// BelongsTo reports whether this HostPort was created for the given claim.
+// Spec.ClaimRef is immutable (see webhook/hostport_webhook.go), so unlike the
+// user-supplied HostPortClaim.Spec.HostPortName it can be trusted.
+func (hp *HostPort) BelongsTo(hpc *HostPortClaim) bool {
+	ref := hp.Spec.ClaimRef
+	return ref != nil &&
+		ref.Namespace == hpc.Namespace &&
+		ref.Name == hpc.Name &&
+		ref.UID == hpc.UID
+}
+
 // +kubebuilder:object:root=true
 
 // HostPortList contains a list of HostPort
